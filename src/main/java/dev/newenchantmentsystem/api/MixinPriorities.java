@@ -46,6 +46,7 @@ package dev.newenchantmentsystem.api;
  *
  * @author THEREDK
  */
+@SuppressWarnings("unused")
 public final class MixinPriorities {
 
     /**

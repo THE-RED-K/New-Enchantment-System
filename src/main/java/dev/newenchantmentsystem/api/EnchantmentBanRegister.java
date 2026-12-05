@@ -2,6 +2,7 @@ package dev.newenchantmentsystem.api;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.Collections;
@@ -20,7 +21,8 @@ import java.util.Set;
  *       依赖 {@code isTradeable()}，本注册表同样使其返回 {@code false}（{@code EnchantmentMixin}）；</li>
  *   <li><b>铁砧</b>：ban 附魔书无法将 ban 附魔敲上物品（{@code AnvilMenuBanMixin}，
  *       isDiscoverable/isTradeable 均不影响铁砧合并路径，必须在此精确拦截）；</li>
- *   <li><b>背包清扫</b>：已存在的 ban 附魔周期性从玩家背包移除（{@code EnchantmentBanHandler}）。</li>
+ *   <li><b>背包清扫</b>：已存在的 ban 附魔周期性从玩家背包移除；火焰保护例外——
+ *       被转化为同等级魔法保护而非删除（{@code EnchantmentBanHandler}）。</li>
  * </ul>
  * <p>
  * 内置两个由配置驱动的默认 ban（{@code enableMending} / {@code enableFireProtection}），
@@ -28,6 +30,7 @@ import java.util.Set;
  * {@link #registerBanned} 系列方法注册，注册即生效（不受配置影响）。
  * 注册应在配置加载后完成（Mod 构造器或 {@code FMLCommonSetupEvent}）。
  */
+@SuppressWarnings("unused")
 public final class EnchantmentBanRegister {
 
     /** 注册表中所有被 ban 的附魔注册名。 */
@@ -63,8 +66,16 @@ public final class EnchantmentBanRegister {
      * 配置加载后自动开始生效，无需重启。
      */
     public static boolean isBanned(Enchantment enchantment) {
-        if (!Config.isLoaded()) {
+        if (!Config.isLoaded() || enchantment == null) {
             return false;
+        }
+        // 实例短路：两个配置驱动的内置 ban 用引用比较即可，省掉注册表 getKey 查找
+        // （这是背包清扫等热路径上每件附魔都要走的判定）
+        if (enchantment == Enchantments.FIRE_PROTECTION) {
+            return !Config.ENABLE_FIRE_PROTECTION.get();
+        }
+        if (enchantment == Enchantments.MENDING) {
+            return !Config.ENABLE_MENDING.get();
         }
         ResourceLocation key = ForgeRegistries.ENCHANTMENTS.getKey(enchantment);
         return key != null && isBanned(key);
@@ -79,10 +90,13 @@ public final class EnchantmentBanRegister {
             return true;
         }
         // 配置驱动的默认 ban：enableMending / enableFireProtection = false 时生效，开启即解除
-        if (!Config.ENABLE_MENDING.get() && MENDING_ID.equals(enchantmentId)) {
+        if (MENDING_ID != null && !Config.ENABLE_MENDING.get() && MENDING_ID.equals(enchantmentId)) {
             return true;
         }
-        return !Config.ENABLE_FIRE_PROTECTION.get() && FIRE_PROTECTION_ID.equals(enchantmentId);
+        if (FIRE_PROTECTION_ID != null) {
+            return !Config.ENABLE_FIRE_PROTECTION.get() && FIRE_PROTECTION_ID.equals(enchantmentId);
+        }
+        return false;
     }
 
     /** 当前是否存在任何被 ban 的附魔（含配置驱动的默认 ban）。用于快速跳过清扫等逻辑。 */

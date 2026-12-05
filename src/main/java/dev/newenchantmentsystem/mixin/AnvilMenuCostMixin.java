@@ -5,6 +5,7 @@ import dev.newenchantmentsystem.api.EnchantmentTier;
 import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.item.enchantment.Enchantment;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
@@ -45,36 +46,26 @@ public abstract class AnvilMenuCostMixin {
         if (tier == null) {
             return enchantment.getRarity();
         }
-        int weight;
-        switch (tier) {
-            case HIGH:
-                weight = Config.ANVIL_COST_HIGH_TIER.get();
-                break;
-            case MEDIUM:
-                weight = Config.ANVIL_COST_MEDIUM_TIER.get();
-                break;
-            default:
-                weight = Config.ANVIL_COST_LOW_TIER.get();
-        }
-        Enchantment.Rarity rarity = rarityForWeight(weight);
+        int weight = switch (tier) {
+            case HIGH -> Config.ANVIL_COST_HIGH_TIER.get();
+            case MEDIUM -> Config.ANVIL_COST_MEDIUM_TIER.get();
+            default -> Config.ANVIL_COST_LOW_TIER.get();
+        };
+        Enchantment.Rarity rarity = new_Enchantment_System_1_20_1_Forge$rarityForWeight(weight);
         return rarity != null ? rarity : enchantment.getRarity();
     }
 
     /**
      * 档位权重 → 稀有度枚举，复用原版 switch 的 COMMON=1 / UNCOMMON=2 / RARE=4 / VERY_RARE=8。
      */
-    private static Enchantment.Rarity rarityForWeight(int weight) {
-        switch (weight) {
-            case 1:
-                return Enchantment.Rarity.COMMON;
-            case 2:
-                return Enchantment.Rarity.UNCOMMON;
-            case 4:
-                return Enchantment.Rarity.RARE;
-            case 8:
-                return Enchantment.Rarity.VERY_RARE;
-            default:
-                return null;
-        }
+    @Unique
+    private static Enchantment.Rarity new_Enchantment_System_1_20_1_Forge$rarityForWeight(int weight) {
+        return switch (weight) {
+            case 1 -> Enchantment.Rarity.COMMON;
+            case 2 -> Enchantment.Rarity.UNCOMMON;
+            case 4 -> Enchantment.Rarity.RARE;
+            case 8 -> Enchantment.Rarity.VERY_RARE;
+            default -> null;
+        };
     }
 }

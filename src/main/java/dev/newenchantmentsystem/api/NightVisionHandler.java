@@ -7,6 +7,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.MobEffectEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 /**
@@ -54,5 +55,32 @@ public class NightVisionHandler {
         }
         // 无条件刷新：效果始终维持在 290~300 ticks，高于闪烁阈值（200 ticks）
         player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, NIGHT_VISION_DURATION));
+    }
+
+    /**
+     * 阻止"外部清除"造成的效果断档：玩家仍戴着带夜视附魔的头盔时，取消夜视效果的移除
+     * （典型来源是牛奶桶或其他模组的清效果逻辑）。
+     * <p>
+     * 只有 {@link MobEffectEvent.Remove} 可被取消；自然耗尽走
+     * {@link MobEffectEvent.Expired}（不可取消），由上面的 0.5 秒轮询重新施加。
+     * <p>
+     * {@code isCancelable()} 运行时守卫：不同 Forge 版本对可取消性的实现不同，
+     * 不可取消时直接跳过，避免抛 {@code UnsupportedOperationException}。
+     */
+    @SubscribeEvent
+    public static void onEffectRemove(MobEffectEvent.Remove event) {
+        if (!Config.isLoaded() || !event.isCancelable()) {
+            return;
+        }
+        if (!(event.getEntity() instanceof Player player) || player.level().isClientSide) {
+            return;
+        }
+        if (event.getEffect() != MobEffects.NIGHT_VISION) {
+            return;
+        }
+        if (player.getItemBySlot(EquipmentSlot.HEAD).getEnchantmentLevel(ModEnchantments.NIGHT_VISION.get()) <= 0) {
+            return;
+        }
+        event.setCanceled(true);
     }
 }

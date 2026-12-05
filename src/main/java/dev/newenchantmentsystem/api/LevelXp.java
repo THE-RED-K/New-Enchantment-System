@@ -6,6 +6,7 @@ package dev.newenchantmentsystem.api;
  * EP 序列为公差 = LevelCoefficient 的等差数列，
  * 从 0 级升到某级的总消耗（SEP）用等差数列求和公式计算。
  */
+@SuppressWarnings("unused")
 public final class LevelXp {
 
     private LevelXp() {
@@ -31,15 +32,14 @@ public final class LevelXp {
         if (targetLevel <= 0) {
             return 0;
         }
-        long n = targetLevel;
         long coefficient = Config.LEVEL_COEFFICIENT.get();
         long constant = Config.LEVEL_CONSTANT.get();
-        long sumPair = 2L * coefficient * constant + (n - 1) * coefficient; // a1 + a_n
-        if ((n & 1L) == 0L) {
-            return (n / 2L) * sumPair;
+        long sumPair = 2L * coefficient * constant + ((long) targetLevel - 1) * coefficient; // a1 + a_n
+        if (((long) targetLevel & 1L) == 0L) {
+            return ((long) targetLevel / 2L) * sumPair;
         }
         // n 为奇数时 a1 + a_n 必为偶数，除以 2 不会丢精度
-        return n * (sumPair / 2L);
+        return (long) targetLevel * (sumPair / 2L);
     }
 
     /**

@@ -4,6 +4,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentCategory;
 import net.minecraft.world.item.enchantment.UntouchingEnchantment;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * 自动冶炼（Auto Smelting）：破坏方块时掉落熔炼后的产物，对任何拥有熔炼配方的掉落物生效。
@@ -39,7 +40,7 @@ public class AutoSmeltingEnchantment extends Enchantment {
     }
 
     @Override
-    protected boolean checkCompatibility(Enchantment other) {
+    protected boolean checkCompatibility(@NotNull Enchantment other) {
         // 烧炼（转换掉落物）与精准采集（保留原方块）语义冲突
         return !(other instanceof UntouchingEnchantment) && super.checkCompatibility(other);
     }

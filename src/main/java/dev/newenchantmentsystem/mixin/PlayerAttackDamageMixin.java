@@ -1,6 +1,7 @@
 package dev.newenchantmentsystem.mixin;
 
 import dev.newenchantmentsystem.api.Config;
+import dev.newenchantmentsystem.api.SweepHitEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -8,6 +9,7 @@ import net.minecraft.world.entity.MobType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraftforge.common.MinecraftForge;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -51,7 +53,8 @@ public abstract class PlayerAttackDamageMixin {
                     target = "Lnet/minecraft/world/entity/Entity;hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z")
     )
     private boolean nes$attackDamageMultiplier(Entity pTarget, DamageSource pSource, float pAmount) {
-        ItemStack stack = ((Player) (Object) this).getMainHandItem();
+        Player attacker = (Player) (Object) this;
+        ItemStack stack = attacker.getMainHandItem();
         float multiplier = 1.0F + Config.SHARPNESS_DAMAGE_MULTIPLIER.get().floatValue()
                 * stack.getEnchantmentLevel(Enchantments.SHARPNESS);
         if (pTarget instanceof LivingEntity livingEntity) {
@@ -65,6 +68,10 @@ public abstract class PlayerAttackDamageMixin {
             } else if (mobType == MobType.WATER) {
                 multiplier *= 1.0F + Config.IMPALING_DAMAGE_MULTIPLIER.get().floatValue()
                         * stack.getEnchantmentLevel(Enchantments.IMPALING);
+            }
+            // 对外契约：主目标命中事件（与 SweepAttackMixin 的副目标事件配对）
+            if (Config.isLoaded()) {
+                MinecraftForge.EVENT_BUS.post(new SweepHitEvent(attacker, livingEntity, 0.0F, false));
             }
         }
         return pTarget.hurt(pSource, pAmount * multiplier);

@@ -115,11 +115,7 @@ public abstract class TierOverrideMaxLevelMixin {
             cir.setReturnValue(Config.HIGH_MAX_LEVEL.get());
             return;
         }
-        if (enchantment instanceof ThornsEnchantment) {
-            // 荆棘（Thorns）——中档
-            cir.setReturnValue(Config.MEDIUM_MAX_LEVEL.get());
-            return;
-        }
+        // 荆棘（Thorns）——中档
         cir.setReturnValue(Config.MEDIUM_MAX_LEVEL.get());
     }
 }

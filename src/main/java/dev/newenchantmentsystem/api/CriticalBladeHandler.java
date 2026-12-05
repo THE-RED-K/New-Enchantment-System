@@ -1,7 +1,6 @@
 package dev.newenchantmentsystem.api;
 
 import dev.newenchantmentsystem.init.ModEnchantments;
-import dev.newenchantmentsystem.api.Config;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.event.entity.player.CriticalHitEvent;

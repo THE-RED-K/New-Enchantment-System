@@ -29,6 +29,7 @@ import java.util.Map;
  * instanceof 判定。自定义档位仅影响 maxLevel，不改变铁砧成本档位；如需同时
  * 指定成本档位，可额外调用 {@link #registerTier}。
  */
+@SuppressWarnings("unused")
 public final class EnchantmentTierRegister {
 
     /** 附魔注册名 → 标准档位。 */

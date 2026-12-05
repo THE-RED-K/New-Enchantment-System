@@ -4,6 +4,7 @@ import dev.newenchantmentsystem.init.ModEnchantments;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.ProtectionEnchantment;
 
 /**
  * 附魔规则统一门面（facade）——将禁用（ban）与互斥（exclusion）的<b>注册</b>与<b>查询</b>
@@ -21,7 +22,11 @@ import net.minecraft.world.item.enchantment.Enchantments;
  *       （{@code checkCompatibility}，一处拦截全部来源）。</li>
  * </ul>
  */
+@SuppressWarnings("unused")
 public final class EnchantmentRules {
+
+    /** 魔法保护附魔实例缓存（避免互斥查询热路径重复解析 RegistryObject）。 */
+    private static Enchantment cachedMagicProtection;
 
     private EnchantmentRules() {
     }
@@ -38,8 +43,10 @@ public final class EnchantmentRules {
      *   <li>魔法保护 ↔ 保护 / 火焰保护 / 爆炸保护 / 弹射物保护
      *       （摔落保护除外，可与魔法保护共存）。</li>
      * </ul>
-     * 注：经验修补 / 火焰保护的默认 ban 由配置 {@code enableMending} /
+     * 注 1：经验修补 / 火焰保护的默认 ban 由配置 {@code enableMending} /
      * {@code enableFireProtection} 驱动（查询时动态判定），无需在此注册。
+     * 注 2：上述魔法保护互斥对在 {@link Config#ENABLE_PROTECTION_COMPATIBILITY}
+     * 开启时由 {@link #isExclusive(Enchantment, Enchantment)} 动态豁免，无需反注册。
      */
     public static void registerAllDefaults() {
         // 自动冶炼 ↔ 精准采集（烧炼会破坏"保留原方块"语义）
@@ -103,14 +110,41 @@ public final class EnchantmentRules {
         return id != null && EnchantmentBanRegister.isBanned(id);
     }
 
-    /** 两个附魔是否互斥（无序，方向无关）。 */
+    /**
+     * 两个附魔是否互斥（无序，方向无关）。
+     * <p>
+     * 保护类豁免：当 {@link Config#ENABLE_PROTECTION_COMPATIBILITY} 开启且双方都是
+     * 保护类附魔（原版 {@link ProtectionEnchantment} 或本模组魔法保护）时，忽略已注册的
+     * 互斥规则返回 false。这是魔法保护解互斥的关键——魔法保护继承 {@link Enchantment}
+     * 而非 {@code ProtectionEnchantment}，{@code ProtectionCompatibilityMixin} 覆盖不到它，
+     * 其 {@code checkCompatibility} 由 {@code EnchantmentMixin} 经本方法拦截。
+     */
     public static boolean isExclusive(Enchantment enchantmentA, Enchantment enchantmentB) {
+        if (Config.isLoaded() && Config.ENABLE_PROTECTION_COMPATIBILITY.get()
+                && isProtection(enchantmentA) && isProtection(enchantmentB)) {
+            return false;
+        }
         return EnchantmentExclusionRegister.isExclusive(enchantmentA, enchantmentB);
     }
 
     /** 两个附魔注册名是否互斥（无序，方向无关）。 */
     public static boolean isExclusive(ResourceLocation enchantmentA, ResourceLocation enchantmentB) {
         return EnchantmentExclusionRegister.isExclusive(enchantmentA, enchantmentB);
+    }
+
+    /** 是否为保护类附魔（原版 ProtectionEnchantment 子类或本模组魔法保护）。 */
+    private static boolean isProtection(Enchantment enchantment) {
+        if (enchantment instanceof ProtectionEnchantment) {
+            return true;
+        }
+        // 魔法保护实例缓存：注册完成后首次查询时解析一次，避免在互斥查询热路径上
+        // 反复调用 RegistryObject.get()
+        Enchantment magic = cachedMagicProtection;
+        if (magic == null) {
+            magic = ModEnchantments.MAGIC_PROTECTION.get();
+            cachedMagicProtection = magic;
+        }
+        return enchantment == magic;
     }
 
     /**

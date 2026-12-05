@@ -1,6 +1,7 @@
 package dev.newenchantmentsystem.mixin;
 
 import dev.newenchantmentsystem.api.Config;
+import dev.newenchantmentsystem.api.ProtectionReductionEvent;
 import dev.newenchantmentsystem.init.ModEnchantments;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
@@ -8,6 +9,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraftforge.common.MinecraftForge;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -27,6 +29,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * <pre>
  *   total = 保护等级总和 × 1.5%                        // 所有伤害
  *         + 魔法保护等级总和 × 3%（若 witch_resistant_to 或 is_fire）// 元素归入魔法大类
+ *         + 火焰保护等级总和 × 3%（同上，仅 enableFireProtection=false 时）// 等价视作魔法保护
  *         + 弹射物保护等级总和 × 3%（若 is_projectile）
  *         + 爆炸保护等级总和 × 3%（若 is_explosion）
  *   伤害 ×= max(0, 1 − total)                          // 加算，可超过 100% → 免疫（刻意设计）
@@ -67,10 +70,21 @@ public abstract class LivingEntityProtectionMixin {
         float protectionPerLevel = Config.PROTECTION_PER_LEVEL.get().floatValue();
         float specialPerLevel = Config.SPECIAL_PROTECTION_PER_LEVEL.get().floatValue();
         float total = 0.0F;
+        // 摔落缓冲的累加并入同一个循环：避免为摔落伤害二次遍历护甲（每次 for-each
+        // 都会新建 Iterator），代价仅是循环内一次 boolean 判断。
+        boolean fallDamage = pDamageSource.is(DamageTypeTags.IS_FALL);
+        float fallReduction = 0.0F;
         for (ItemStack stack : self.getArmorSlots()) {
             total += stack.getEnchantmentLevel(Enchantments.ALL_DAMAGE_PROTECTION) * protectionPerLevel;
             if (magicDamage) {
                 total += stack.getEnchantmentLevel(ModEnchantments.MAGIC_PROTECTION.get()) * specialPerLevel;
+                // 火焰保护按魔法保护等价计算（默认 enableFireProtection=false 时）。
+                // 玩家背包内的火焰保护会被 EnchantmentBanHandler 转化为同等级魔法保护，
+                // 此处覆盖"转化窗口期"与"怪物/第三方装备"两类未被转化的场景；
+                // 同一件物品上火焰保护与魔法保护互斥存在（转化即替换），不会重复计数。
+                if (!Config.ENABLE_FIRE_PROTECTION.get()) {
+                    total += stack.getEnchantmentLevel(Enchantments.FIRE_PROTECTION) * specialPerLevel;
+                }
             }
             if (projectileDamage) {
                 total += stack.getEnchantmentLevel(Enchantments.PROJECTILE_PROTECTION) * specialPerLevel;
@@ -78,15 +92,23 @@ public abstract class LivingEntityProtectionMixin {
             if (explosionDamage) {
                 total += stack.getEnchantmentLevel(Enchantments.BLAST_PROTECTION) * specialPerLevel;
             }
-        }
-        float result = pDamage * Math.max(0.0F, 1.0F - total);
-
-        // 第二步：摔落缓冲独立于加算，单独乘算（摔落缓冲对 is_fall 生效）
-        if (pDamageSource.is(DamageTypeTags.IS_FALL)) {
-            float fallReduction = 0.0F;
-            for (ItemStack stack : self.getArmorSlots()) {
+            if (fallDamage) {
                 fallReduction += stack.getEnchantmentLevel(Enchantments.FALL_PROTECTION) * specialPerLevel;
             }
+        }
+
+        // 对外契约：允许其他 mod 读写减伤比例，避免它们继续抢占同一 mixin 注入点。
+        // 仅当确有减伤时派发——无保护附魔的普通伤害不创建事件对象。
+        if (total > 0.0F) {
+            ProtectionReductionEvent protectionEvent = new ProtectionReductionEvent(self, pDamageSource, total);
+            MinecraftForge.EVENT_BUS.post(protectionEvent);
+            total = protectionEvent.getTotalReduction();
+        }
+
+        float result = pDamage * Math.max(0.0F, 1.0F - total);
+
+        // 摔落缓冲独立于加算，单独乘算（摔落缓冲对 is_fall 生效）
+        if (fallDamage) {
             result *= Math.max(0.0F, 1.0F - fallReduction);
         }
         return result;

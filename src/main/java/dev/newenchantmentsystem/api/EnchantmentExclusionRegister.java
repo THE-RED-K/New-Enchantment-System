@@ -29,6 +29,7 @@ import java.util.Set;
  * 互斥为<b>无序对</b>：注册 (A, B) 与 (B, A) 等价，任一方向命中即互斥。
  * 注册应在配置加载后完成（Mod 构造器或 {@code FMLCommonSetupEvent}）。
  */
+@SuppressWarnings("unused")
 public final class EnchantmentExclusionRegister {
 
     /** 注册表中所有互斥附魔对（规范化无序对）。 */

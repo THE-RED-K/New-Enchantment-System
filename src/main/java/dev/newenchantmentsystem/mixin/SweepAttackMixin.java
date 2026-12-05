@@ -1,12 +1,14 @@
 package dev.newenchantmentsystem.mixin;
 
 import dev.newenchantmentsystem.api.Config;
+import dev.newenchantmentsystem.api.SweepHitEvent;
 import dev.newenchantmentsystem.api.SweepTargetTracker;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraftforge.common.MinecraftForge;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Constant;
@@ -64,8 +66,16 @@ public abstract class SweepAttackMixin {
                     target = "Lnet/minecraft/world/entity/LivingEntity;hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z")
     )
     private boolean nes$markSweepTarget(LivingEntity pTarget, DamageSource pSource, float pAmount) {
+        Player attacker = (Player) (Object) this;
         SweepTargetTracker.markSweepTarget(pTarget);
         try {
+            // 对外契约：横扫副目标命中事件
+            if (Config.isLoaded()) {
+                float ratio = Config.SWEEPING_BASE_RATIO.get().floatValue()
+                        + Config.SWEEPING_EDGE_PER_LEVEL.get().floatValue()
+                        * EnchantmentHelper.getEnchantmentLevel(Enchantments.SWEEPING_EDGE, attacker);
+                MinecraftForge.EVENT_BUS.post(new SweepHitEvent(attacker, pTarget, ratio, true));
+            }
             return pTarget.hurt(pSource, pAmount);
         } finally {
             SweepTargetTracker.unmarkSweepTarget(pTarget);

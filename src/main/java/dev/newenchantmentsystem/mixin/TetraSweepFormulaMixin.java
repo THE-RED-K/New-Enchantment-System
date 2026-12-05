@@ -6,6 +6,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
@@ -88,6 +89,7 @@ public abstract class TetraSweepFormulaMixin {
      * 共享公式：{@code max(1.0, atk × (SWEEPING_BASE_RATIO + SWEEPING_EDGE_PER_LEVEL × level))}。
      * 配置未加载（mixin 早于配置读取）时退回旧公式，避免 {@link IllegalStateException}。
      */
+    @Unique
     private static double nes$rewriteBase(double pConst, double pOld, LivingEntity pAttacker, float pLevel) {
         if (!Config.isLoaded()) {
             return Math.max(pConst, pOld);

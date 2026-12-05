@@ -19,6 +19,7 @@ import dev.newenchantmentsystem.api.HighJumpHandler;
 import dev.newenchantmentsystem.api.LifestealHandler;
 import dev.newenchantmentsystem.api.NightVisionHandler;
 import dev.newenchantmentsystem.api.PoisonWitherHandler;
+import dev.newenchantmentsystem.api.ProjectileProtectionHandler;
 import dev.newenchantmentsystem.api.StableFootingHandler;
 import dev.newenchantmentsystem.init.ModEnchantments;
 import net.minecraftforge.common.MinecraftForge;
@@ -47,7 +48,7 @@ public class NewEnchantmentSystem {
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    @SuppressWarnings({"deprecation", "removal"}) // ModLoadingContext.get() 在 1.20.1 为唯一标准用法（新版本才标记弃用/移除）
+    @SuppressWarnings({"removal"}) // ModLoadingContext.get() 在 1.20.1 为唯一标准用法（新版本才标记弃用/移除）
     public NewEnchantmentSystem(FMLJavaModLoadingContext context) {
         IEventBus modEventBus = context.getModEventBus();
 
@@ -71,6 +72,8 @@ public class NewEnchantmentSystem {
         MinecraftForge.EVENT_BUS.register(this);
         // 被禁用原版附魔清除器（enableMending / enableFireProtection=false 时生效）
         MinecraftForge.EVENT_BUS.register(EnchantmentBanHandler.class);
+        // 弹射物保护：被弹射物命中后按等级延长无敌帧（LivingHurtEvent）
+        MinecraftForge.EVENT_BUS.register(ProjectileProtectionHandler.class);
         // 等级经验系统指令（/sep X）
         MinecraftForge.EVENT_BUS.register(LevelXpCommand.class);
         // 效率附魔自定义挖掘速度加成（E+ = coefficient * level + constant）
